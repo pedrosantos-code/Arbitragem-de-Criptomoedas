@@ -41,7 +41,7 @@ Este dashboard resolve esse problema transformando microestrutura de mercado bru
 
 ## 📸 Demonstração da Interface
 
-![Demonstração do Dashboard](assets/dashboard.gif)
+![Demonstração do Dashboard](assets/GifSpreads.gif)
 
 ---
 
