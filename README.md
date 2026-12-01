@@ -69,7 +69,7 @@ streamlit run app.py
 | Coluna Original | Nome no Dashboard | Descrição |
 | :--- | :--- | :--- |
 | `date` | Data / Hora | Timestamp da captura do registo |
-| `symbol` | Par / Cripto | Par de negociação (ex: BTC/USDT) |
+| `symbol` | Ativo | Ativo negociado (ex: BTC ou ETH) |
 | `exchange` | Corretora | Nome da exchange (ex: Binance, Kraken) |
 | `max_cross_spread_bps` | Spread Máximo Arbitrável (bps) | Diferença máxima entre corretoras em basis points |
 | `shock_event` | Evento de Choque | Deteção de anomalias pontuais no mercado |

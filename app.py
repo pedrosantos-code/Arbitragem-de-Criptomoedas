@@ -11,6 +11,21 @@ st.set_page_config(
     layout="wide",
 )
 
+NOMES_REGIME = {
+    "bear": "Baixa",
+    "bull": "Alta",
+    "crab": "Lateral",
+}
+
+
+def nome_regime(regime):
+    return NOMES_REGIME.get(regime, str(regime).capitalize())
+
+
+def formatar_decimal(valor):
+    return f"{valor:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
 st.markdown(
     """
     <style>
@@ -159,6 +174,12 @@ st.markdown(
         font-size: 1.16rem;
         font-weight: 680;
         letter-spacing: -0.025em;
+        line-height: 1.3;
+    }
+    h2.section-heading {
+        margin: 1.4rem 0 0.2rem !important;
+        font-size: 1.16rem !important;
+        line-height: 1.3 !important;
     }
     [data-testid="stMetric"] {
         min-height: 122px;
@@ -362,6 +383,18 @@ st.markdown(
             font-size: 1.15rem;
         }
     }
+    @media (min-width: 641px) and (max-width: 820px) {
+        [data-testid="stMetric"] {
+            min-height: 110px;
+            padding: 0.8rem;
+        }
+        [data-testid="stMetricLabel"] {
+            font-size: 0.72rem;
+        }
+        [data-testid="stMetricValue"] {
+            font-size: 1.25rem;
+        }
+    }
     </style>
     """,
     unsafe_allow_html=True,
@@ -374,7 +407,7 @@ def carregar_dados():
 
     colunas_renomeadas = {
         "date": "Data / Hora",
-        "symbol": "Par / Cripto",
+        "symbol": "Ativo",
         "exchange": "Corretora",
         "regime": "Regime de Mercado",
         "price": "Preço ($)",
@@ -407,15 +440,15 @@ except FileNotFoundError:
 st.markdown(
     """
     <section class="hero-card">
-      <div class="hero-kicker">Market intelligence · cripto</div>
+      <div class="hero-kicker">Dados de mercado · cripto</div>
       <h1 class="hero-title">Radar de spreads</h1>
       <p class="hero-copy">
         Compare diferenças históricas de preços entre corretoras e entenda
         como os spreads mudam conforme o ativo e o regime de mercado.
       </p>
-      <span class="hero-badge"><span class="hero-dot"></span> ANÁLISE HISTÓRICA · SEM DADOS EM TEMPO REAL</span>
+      <span class="hero-badge"><span class="hero-dot"></span> BASE HISTÓRICA ATÉ {}</span>
     </section>
-    """,
+    """.format(df["Data / Hora"].max().strftime("%d/%m/%Y")),
     unsafe_allow_html=True,
 )
 
@@ -429,11 +462,11 @@ corretoras_selecionadas = st.sidebar.multiselect(
     default=corretoras_disponiveis,
 )
 
-pares_disponiveis = sorted(df["Par / Cripto"].dropna().unique().tolist())
-pares_selecionados = st.sidebar.multiselect(
-    "Pares",
-    options=pares_disponiveis,
-    default=pares_disponiveis,
+ativos_disponiveis = sorted(df["Ativo"].dropna().unique().tolist())
+ativos_selecionados = st.sidebar.multiselect(
+    "Ativos",
+    options=ativos_disponiveis,
+    default=ativos_disponiveis,
 )
 
 regimes_disponiveis = sorted(df["Regime de Mercado"].dropna().unique().tolist())
@@ -441,6 +474,7 @@ regimes_selecionados = st.sidebar.multiselect(
     "Regimes de mercado",
     options=regimes_disponiveis,
     default=regimes_disponiveis,
+    format_func=nome_regime,
 )
 
 data_minima = df["Data / Hora"].min().date()
@@ -460,7 +494,7 @@ else:
 
 df_filtrado = df[
     df["Corretora"].isin(corretoras_selecionadas)
-    & df["Par / Cripto"].isin(pares_selecionados)
+    & df["Ativo"].isin(ativos_selecionados)
     & df["Regime de Mercado"].isin(regimes_selecionados)
     & df["Data / Hora"].dt.date.between(inicio, fim)
 ]
@@ -468,7 +502,7 @@ df_filtrado = df[
 comparacao_valida = len(corretoras_selecionadas) >= 2
 if comparacao_valida:
     spreads_por_ativo = (
-        df_filtrado.groupby(["Data / Hora", "Par / Cripto"], as_index=False)
+        df_filtrado.groupby(["Data / Hora", "Ativo"], as_index=False)
         .agg(
             spread_minimo=("Spread de Referência (bps)", "min"),
             spread_maximo=("Spread de Referência (bps)", "max"),
@@ -486,140 +520,168 @@ else:
 
 st.markdown(
     '<div class="section-kicker">Visão geral</div>'
-    '<div class="section-heading">Resumo do período</div>',
+    '<h2 class="section-heading">Resumo do período</h2>',
     unsafe_allow_html=True,
 )
 st.caption(
     f"{inicio:%d/%m/%Y} — {fim:%d/%m/%Y} · "
     f"{len(corretoras_selecionadas)} corretoras · "
-    f"{len(df_filtrado):,} observações".replace(",", ".")
+    f"{df_filtrado['Ativo'].nunique()} ativos selecionados"
 )
 filtros_impressao = (
     f"<strong>Corretoras:</strong> {html.escape(', '.join(corretoras_selecionadas) or 'Nenhuma')} &nbsp;·&nbsp; "
-    f"<strong>Pares:</strong> {html.escape(', '.join(pares_selecionados) or 'Nenhum')} &nbsp;·&nbsp; "
-    f"<strong>Regimes:</strong> {html.escape(', '.join(regimes_selecionados) or 'Nenhum')} &nbsp;·&nbsp; "
+    f"<strong>Ativos:</strong> {html.escape(', '.join(ativos_selecionados) or 'Nenhum')} &nbsp;·&nbsp; "
+    f"<strong>Regimes:</strong> {html.escape(', '.join(nome_regime(regime) for regime in regimes_selecionados) or 'Nenhum')} &nbsp;·&nbsp; "
     f"<strong>Período:</strong> {inicio:%d/%m/%Y} — {fim:%d/%m/%Y}"
 )
 st.markdown(
     f'<div class="print-filter-summary">{filtros_impressao}</div>',
     unsafe_allow_html=True,
 )
-col1, col2, col3, col4 = st.columns(4)
 eventos_estresse = df_filtrado.loc[
     df_filtrado["Estresse de Mercado?"],
-    ["Data / Hora", "Par / Cripto"],
+    ["Data / Hora", "Ativo"],
 ].drop_duplicates()
 
 if spreads_por_ativo.empty:
-    with col1:
-        st.metric("Maior spread bruto", "—", help="Exige ao menos duas corretoras.")
-    with col2:
-        st.metric("Spread médio", "—")
-    with col3:
-        st.metric("Registros", f"{len(df_filtrado):,}".replace(",", "."))
-    with col4:
-        st.metric("Eventos de estresse", f"{len(eventos_estresse):,}".replace(",", "."))
+    maior_spread = "—"
+    spread_medio = "—"
+else:
+    maior_spread = f"{formatar_decimal(spreads_por_ativo['Spread Máximo (bps)'].max())} bps"
+    spread_medio = f"{formatar_decimal(spreads_por_ativo['Spread Máximo (bps)'].mean())} bps"
+
+col1, col2, col3, col4 = st.columns(4)
+with col1:
+    st.metric(
+        "Maior spread bruto",
+        maior_spread,
+    )
+with col2:
+    st.metric(
+        "Spread médio",
+        spread_medio,
+    )
+with col3:
+    st.metric(
+        "Observações",
+        f"{len(df_filtrado):,}".replace(",", "."),
+    )
+with col4:
+    st.metric(
+        "Eventos de estresse",
+        f"{len(eventos_estresse):,}".replace(",", "."),
+    )
+st.caption(
+    "Spreads calculados antes de custos; observações são linhas filtradas da base e "
+    "estresse conta combinações únicas de data e ativo."
+)
+
+if spreads_por_ativo.empty:
     if not comparacao_valida:
         st.info("Selecione pelo menos duas corretoras para calcular spreads comparáveis.")
     else:
         st.info("Nenhum dado encontrado para os filtros selecionados.")
 else:
-    with col1:
-        st.metric(
-            "Maior spread bruto",
-            f"{spreads_por_ativo['Spread Máximo (bps)'].max():.2f} bps",
-        )
-    with col2:
-        st.metric(
-            "Spread médio",
-            f"{spreads_por_ativo['Spread Máximo (bps)'].mean():.2f} bps",
-        )
-    with col3:
-        st.metric("Registros", f"{len(df_filtrado):,}".replace(",", "."))
-    with col4:
-        st.metric("Eventos de estresse", f"{len(eventos_estresse):,}".replace(",", "."))
-
     st.markdown(
         '<div class="section-kicker">Série temporal</div>'
-        '<div class="section-heading">Como o spread evoluiu</div>',
+        '<h2 class="section-heading">Como o spread evoluiu</h2>',
         unsafe_allow_html=True,
     )
     st.caption(
         "Diferença entre as referências das corretoras selecionadas, por ativo. "
-        "A linha pontilhada mostra a média do recorte."
+        "A linha pontilhada mostra a média geral do recorte."
     )
     serie_temporal = spreads_por_ativo[
         [
             "Data / Hora",
-            "Par / Cripto",
+            "Ativo",
             "Regime de Mercado",
             "Spread Máximo (bps)",
         ]
-    ]
+    ].copy()
+    serie_temporal["Regime"] = serie_temporal["Regime de Mercado"].map(nome_regime)
     media_periodo = serie_temporal["Spread Máximo (bps)"].mean()
+    tema_escuro = st.context.theme.type == "dark"
+    tema_plotly = "plotly_dark" if tema_escuro else "plotly_white"
+    cor_texto_grafico = "#a9b7c8" if tema_escuro else "#536273"
+    cor_grade_grafico = (
+        "rgba(148,163,184,0.12)" if tema_escuro else "rgba(91,107,125,0.2)"
+    )
+    cores_ativos = (
+        ["#65f0c2", "#8b9bff", "#ffba75"]
+        if tema_escuro
+        else ["#087f69", "#565cc4", "#c26a17"]
+    )
+    escala_picos = (
+        ["#41506c", "#65f0c2"] if tema_escuro else ["#c4d0dc", "#087f69"]
+    )
     grafico_col, ativos_col = st.columns([1.8, 1], gap="large")
     with grafico_col:
         fig = px.line(
             serie_temporal,
             x="Data / Hora",
             y="Spread Máximo (bps)",
-            color="Par / Cripto",
-            line_dash="Regime de Mercado",
-            hover_data=["Regime de Mercado"],
+            color="Ativo",
+            line_dash="Regime",
+            hover_data=["Regime"],
             labels={
                 "Data / Hora": "Data",
                 "Spread Máximo (bps)": "Spread bruto (bps)",
-                "Par / Cripto": "Ativo",
-                "Regime de Mercado": "Regime",
+                "Ativo": "Ativo",
+                "Regime": "Regime de mercado",
             },
-            color_discrete_sequence=["#65f0c2", "#8b9bff", "#ffba75"],
+            color_discrete_sequence=cores_ativos,
         )
+        fig.update_traces(line_width=1.2, opacity=0.72)
         fig.add_hline(
             y=media_periodo,
             line_dash="dot",
-            line_color="#9aa9bd",
-            annotation_text="Média",
+            line_color="#9aa9bd" if tema_escuro else "#69788a",
+            annotation_text="Média geral",
             annotation_position="top left",
         )
         fig.update_layout(
-            template="plotly_dark",
+            template=tema_plotly,
             paper_bgcolor="rgba(0,0,0,0)",
             plot_bgcolor="rgba(0,0,0,0)",
-            font=dict(family="Inter, sans-serif", color="#a9b7c8", size=11),
+            font=dict(family="Inter, sans-serif", color=cor_texto_grafico, size=11),
             height=420,
             margin=dict(l=8, r=8, t=32, b=8),
             hovermode="x unified",
+            separators=",.",
             legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0),
             xaxis=dict(showgrid=False, zeroline=False, title=None),
-            yaxis=dict(gridcolor="rgba(148,163,184,0.12)", zeroline=False, title=None),
+            yaxis=dict(gridcolor=cor_grade_grafico, zeroline=False, title=None),
         )
         st.plotly_chart(
             fig,
             width="stretch",
-            config={"responsive": True, "displaylogo": False},
+            theme=None,
+            alt="Evolução diária do spread máximo por ativo, com a média geral do período.",
+            config={"responsive": True, "displaylogo": False, "scrollZoom": False},
         )
 
     with ativos_col:
         st.markdown(
             '<div class="section-kicker">Comparativo</div>'
-            '<div class="section-heading">Pico por ativo</div>',
+            '<h2 class="section-heading">Pico por ativo</h2>',
             unsafe_allow_html=True,
         )
         st.caption("Maior spread observado no período, em bps.")
         picos_por_ativo = (
-            spreads_por_ativo.groupby("Par / Cripto", as_index=False)
+            spreads_por_ativo.groupby("Ativo", as_index=False)
             .agg(pico=("Spread Máximo (bps)", "max"))
             .sort_values("pico", ascending=True)
         )
         fig_ativos = px.bar(
             picos_por_ativo,
             x="pico",
-            y="Par / Cripto",
+            y="Ativo",
             orientation="h",
             text="pico",
-            labels={"pico": "Pico do spread (bps)", "Par / Cripto": "Ativo"},
+            labels={"pico": "Pico do spread (bps)"},
             color="pico",
-            color_continuous_scale=["#41506c", "#65f0c2"],
+            color_continuous_scale=escala_picos,
         )
         fig_ativos.update_traces(
             texttemplate="%{text:.2f}",
@@ -628,26 +690,29 @@ else:
             marker_line_width=0,
         )
         fig_ativos.update_layout(
-            template="plotly_dark",
+            template=tema_plotly,
             paper_bgcolor="rgba(0,0,0,0)",
             plot_bgcolor="rgba(0,0,0,0)",
-            font=dict(family="Inter, sans-serif", color="#a9b7c8", size=11),
+            font=dict(family="Inter, sans-serif", color=cor_texto_grafico, size=11),
             height=290,
             margin=dict(l=8, r=38, t=32, b=8),
             showlegend=False,
             coloraxis_showscale=False,
-            xaxis=dict(showgrid=True, gridcolor="rgba(148,163,184,0.12)", title=None),
+            separators=",.",
+            xaxis=dict(showgrid=True, gridcolor=cor_grade_grafico, title=None),
             yaxis=dict(showgrid=False, title=None),
         )
         st.plotly_chart(
             fig_ativos,
             width="stretch",
-            config={"responsive": True, "displaylogo": False},
+            theme=None,
+            alt="Maior spread bruto observado no período para cada ativo, em pontos-base.",
+            config={"responsive": True, "displaylogo": False, "scrollZoom": False},
         )
 
     st.markdown(
         '<div class="section-kicker">Destaques históricos</div>'
-        '<div class="section-heading">Maiores spreads observados</div>',
+        '<h2 class="section-heading">Maiores spreads observados</h2>',
         unsafe_allow_html=True,
     )
     st.caption("Os maiores valores do recorte selecionado; não representam lucro líquido.")
@@ -657,7 +722,7 @@ else:
             :,
             [
                 "Data / Hora",
-                "Par / Cripto",
+                "Ativo",
                 "Spread Máximo (bps)",
                 "Regime de Mercado",
                 "Estresse de Mercado?",
@@ -673,12 +738,15 @@ else:
             }
         )
     )
-    melhores_spreads["Data"] = melhores_spreads["Data"].dt.strftime("%d/%m/%Y")
+    melhores_spreads["Regime"] = melhores_spreads["Regime"].map(nome_regime)
+    melhores_spreads["Data"] = melhores_spreads["Data"].dt.date
     st.dataframe(
         melhores_spreads,
         hide_index=True,
         width="stretch",
+        alt="Dez maiores spreads brutos do período, por data, ativo, regime e estresse.",
         column_config={
+            "Data": st.column_config.DateColumn(format="DD/MM/YYYY"),
             "Spread bruto (bps)": st.column_config.NumberColumn(format="%.2f"),
             "Estresse": st.column_config.CheckboxColumn(),
         },
@@ -690,8 +758,9 @@ with st.expander("Sobre os dados e a metodologia"):
         "O spread é recalculado para cada data e ativo usando apenas as corretoras "
         "selecionadas: a diferença entre o maior e o menor spread em relação à "
         "referência. Assim, adicionar ou remover corretoras atualiza os indicadores, "
-        "o gráfico e a lista de destaques. O regime de mercado aparece na legenda "
-        "e ao passar o cursor sobre o gráfico. "
-        "Um spread positivo não garante uma oportunidade executável ou lucrativa "
-        "após taxas, slippage, liquidez e latência."
+        "o gráfico e a lista de destaques. O spread médio considera cada combinação "
+        "de data e ativo, enquanto as observações contam as linhas filtradas da base. "
+        "Os eventos de estresse contam datas e ativos únicos sinalizados por ao menos "
+        "uma corretora. Um spread positivo não garante uma oportunidade executável "
+        "ou lucrativa após taxas, derrapagem de preço (slippage), liquidez e latência."
     )
