@@ -632,7 +632,15 @@ else:
             },
             color_discrete_sequence=cores_ativos,
         )
-        fig.update_traces(line_width=1.2, opacity=0.72)
+        fig.update_traces(
+            line_width=1.2,
+            opacity=0.72,
+            hovertemplate=(
+                "<b>%{fullData.name}</b><br>"
+                "Spread bruto: %{y:.2f} bps"
+                "<extra></extra>"
+            ),
+        )
         fig.add_hline(
             y=media_periodo,
             line_dash="dot",
@@ -649,8 +657,23 @@ else:
             margin=dict(l=8, r=8, t=32, b=8),
             hovermode="x unified",
             separators=",.",
+            hoverlabel=dict(
+                bgcolor="#182235" if tema_escuro else "#ffffff",
+                bordercolor="#65f0c2" if tema_escuro else "#087f69",
+                font=dict(
+                    family="Inter, sans-serif",
+                    size=13,
+                    color="#f5f7fb" if tema_escuro else "#172033",
+                ),
+                align="left",
+            ),
             legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0),
-            xaxis=dict(showgrid=False, zeroline=False, title=None),
+            xaxis=dict(
+                showgrid=False,
+                zeroline=False,
+                title=None,
+                hoverformat="%d/%m/%Y",
+            ),
             yaxis=dict(gridcolor=cor_grade_grafico, zeroline=False, title=None),
         )
         st.plotly_chart(
